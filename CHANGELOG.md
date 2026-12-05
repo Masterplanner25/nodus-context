@@ -15,20 +15,21 @@ Initial release.
 
 ### Added
 
-- **`ContextMessage`** — normalized message record. Fields: `role`, `content`,
-  `token_count`. Role constants: `ROLE_USER`, `ROLE_ASSISTANT`, `ROLE_SYSTEM`,
+- **`ContextMessage`** — message record. Fields: `role`, `content`,
+  `token_count`, `message_id`. Role constants: `ROLE_USER`, `ROLE_ASSISTANT`, `ROLE_SYSTEM`,
   `ROLE_TOOL_USE`, `ROLE_TOOL_RESULT`, `ROLE_THINKING`.
 
 - **`ContextBudget`** — token budget with utilization and overflow tracking.
-  `max_tokens`, `reserve_tokens`, `used`, `available`, `utilization`,
-  `is_over_budget`. `add(n)`, `reset()`.
+  `max_tokens`, `warning_threshold` (0.8), `current_usage`; `remaining`,
+  `utilization`, `is_warning`, `is_full`; `would_overflow(n)`, `charge(n)`,
+  `release(n)`, `reset()`.
 
-- **`ContextWindow`** — message list with automatic compaction.
-  `add(role, content)`, `add_raw(msg)`, `messages()`, `compact()`,
-  `guard_tool_results(n)`. Compaction fires when
-  `utilization >= compaction_threshold` (default 0.85).
+- **`ContextWindow(budget)`** — message list with budget enforcement.
+  `add(message)` (returns `False` rather than overflow), `add_force(message)`,
+  `messages()`, `snapshot()`, `budget()`, `compact(strategy)`,
+  `guard_tool_results(keep_last=3)`. Nothing compacts automatically.
 
-- **`estimate_tokens(text)`** — word-count token estimate (~4 chars/token).
+- **`estimate_tokens(text)`** — ~4 characters per token estimate.
   No dependencies.
 
 - **`count_tokens(text)`** — uses `tiktoken` if installed, falls back to
@@ -36,15 +37,21 @@ Initial release.
 
 - **`CompactionStrategy`** — protocol: `compact(messages) -> list[ContextMessage]`.
 
-- **`DropToolInternalsStrategy`** — removes intermediate `tool_use` /
-  `tool_result` pairs, keeping the last `n` pairs (default 1).
+- **`DropToolInternalsStrategy(keep_last_pairs=1)`** — removes intermediate
+  `tool_use` / `tool_result` pairs, keeping the last `keep_last_pairs` pairs.
 
-- **`SummarizeStrategy`** — keeps `head_count` + `tail_count` messages;
-  replaces the middle with a single summary message produced by `summary_fn`.
+- **`SummarizeStrategy(keep_first=2, keep_last=10, summary_fn=None)`** — keeps
+  the first and last messages; replaces the middle with a single summary
+  message produced by `summary_fn`, or a placeholder.
+
+*(This entry was corrected on 2026-12-05 against the 0.1.0 code, which the
+current modules still match. It had described `reserve_tokens`, `add(role,
+content)`, `add_raw`, automatic compaction at a 0.85 `compaction_threshold`,
+and `head_count` / `tail_count`, none of which existed.)*
 
 - **29 tests** across three test files (budget, strategies, window).
 
 - **No required dependencies** — pure stdlib. Optional `[tiktoken]` extra for
   accurate token counting.
 
-[0.1.0]: https://github.com/Masterplanner25/nodus-context/releases/tag/v0.1.0
+[0.1.0]: https://pypi.org/project/nodus-context/0.1.0/
