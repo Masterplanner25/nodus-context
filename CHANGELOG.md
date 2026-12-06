@@ -7,6 +7,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+---
+
+## [0.1.1] — 2026-12-06
+
+A patch: two fixes (#3, #4), `py.typed`, and packaging metadata. The first release
+with a git tag and a GitHub release; 0.1.0 was published to PyPI only.
+
 ### Added
 
 - **`py.typed`**: the package's annotations are visible to type checkers. The
@@ -81,4 +88,5 @@ and `head_count` / `tail_count`, none of which existed.)*
 - **No required dependencies** — pure stdlib. Optional `[tiktoken]` extra for
   accurate token counting.
 
+[0.1.1]: https://github.com/Masterplanner25/nodus-context/releases/tag/v0.1.1
 [0.1.0]: https://pypi.org/project/nodus-context/0.1.0/

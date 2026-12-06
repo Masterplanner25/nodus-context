@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nodus-context"
-version = "0.1.0"
+version = "0.1.1"
 description = "LLM context window management: token budget, compaction strategies, tool result guards"
 authors = [{ name = "Shawn Knight" }]
 license = "MIT"
