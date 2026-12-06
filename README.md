@@ -5,7 +5,7 @@ tool result guards for AI systems.**
 
 Keeps agent conversations within finite LLM context windows without manual
 message pruning. No required external dependencies — token counting uses a
-word-count estimate by default; install `tiktoken` for accurate counts.
+~4-characters-per-token estimate by default; install `tiktoken` for accurate counts.
 
 > **Status:** v0.1.0 — published on [PyPI](https://pypi.org/project/nodus-context/).
 
@@ -27,27 +27,32 @@ pip install "nodus-context[tiktoken]"
 | Component | Purpose |
 |---|---|
 | `ContextBudget` | Token budget with utilization tracking and overflow detection |
-| `ContextMessage` | Normalized message (role, content, token count) |
-| `ContextWindow` | Message list with budget enforcement and compaction |
+| `ContextMessage` | Message record (`role`, `content`, `token_count`, `message_id`) |
+| `ContextWindow` | Message list that refuses to overflow its budget; compacts on request |
 | `DropToolInternalsStrategy` | Remove intermediate tool calls, keep final pairs |
 | `SummarizeStrategy` | Keep head + tail, replace middle with a summary message |
-| `estimate_tokens` / `count_tokens` | Word-estimate or tiktoken-accurate counting |
+| `estimate_tokens` / `count_tokens` | ~4 chars/token estimate, or tiktoken-accurate counting |
 
 ---
 
 ## Quick start
 
 ```python
-from nodus_context import ContextWindow, ContextBudget, ROLE_USER, ROLE_ASSISTANT
+from nodus_context import (
+    ContextBudget, ContextMessage, ContextWindow,
+    ROLE_ASSISTANT, ROLE_SYSTEM, ROLE_USER,
+)
 
 budget = ContextBudget(max_tokens=8192)
-window = ContextWindow(budget=budget)
+window = ContextWindow(budget)
 
-window.add(ROLE_USER, "What is the capital of France?")
-window.add(ROLE_ASSISTANT, "The capital of France is Paris.")
+window.add_force(ContextMessage(ROLE_SYSTEM, "You are a helpful assistant."))
+window.add(ContextMessage(ROLE_USER, "What is the capital of France?"))       # True
+window.add(ContextMessage(ROLE_ASSISTANT, "The capital of France is Paris."))  # True
 
 messages = window.messages()   # list of ContextMessage
-print(f"Using {budget.used}/{budget.max_tokens} tokens")
+print(f"Using {budget.current_usage}/{budget.max_tokens} tokens")
+# Using 21/8192 tokens
 ```
 
 ---
@@ -57,37 +62,63 @@ print(f"Using {budget.used}/{budget.max_tokens} tokens")
 ```python
 from nodus_context import ContextBudget
 
-budget = ContextBudget(max_tokens=4096, reserve_tokens=512)
-budget.add(150)                # record token usage
-budget.utilization             # float 0.0–1.0
-budget.available               # tokens remaining (respects reserve)
-budget.is_over_budget          # True if used > max_tokens
-budget.reset()
+budget = ContextBudget(max_tokens=4096, warning_threshold=0.8)  # current_usage=0
+budget.charge(3500)            # record token usage
+budget.remaining               # 596
+budget.utilization             # 0.854... (can exceed 1.0)
+budget.is_warning              # True: utilization >= warning_threshold
+budget.is_full                 # False: current_usage >= max_tokens
+budget.would_overflow(600)     # True: 3500 + 600 > 4096
+budget.release(500)            # current_usage -> 3000 (clamped at 0)
+budget.reset()                 # current_usage -> 0
 ```
 
 ---
 
 ## ContextWindow
 
+`ContextWindow(budget)` holds `ContextMessage` objects and charges each one's
+tokens to the budget. A message without a `token_count` gets one from
+`estimate_tokens`.
+
 ```python
-from nodus_context import ContextWindow, ContextBudget, DropToolInternalsStrategy
+from nodus_context import ContextWindow, ContextBudget, ContextMessage, ROLE_USER
 
-window = ContextWindow(
-    budget=ContextBudget(max_tokens=8192),
-    compaction_strategy=DropToolInternalsStrategy(),
-    compaction_threshold=0.85,   # compact when 85% full
-)
+window = ContextWindow(ContextBudget(max_tokens=50))
 
-window.add(role, content)         # adds message, tracks tokens
-window.add_raw(context_message)   # add pre-built ContextMessage
-window.messages()                 # current message list
-window.compact()                  # trigger compaction manually
-window.guard_tool_results(n=2)    # keep only the last n tool result pairs
-window.token_count                # current total
-window.message_count
+window.add(ContextMessage(ROLE_USER, "x" * 400))    # False: would overflow, not added
+window.add_force(ContextMessage(ROLE_USER, "x" * 400))  # added anyway, charged 100
+window.budget().is_full                             # True
+len(window)                                         # 1
+window.messages()                                   # live list (do not mutate)
+window.snapshot()                                   # shallow copy
 ```
 
-Compaction runs automatically when `utilization >= compaction_threshold`.
+**Nothing compacts automatically.** `add()` refuses a message that would overflow
+the budget (returns `False`) and leaves compaction to you:
+
+```python
+from nodus_context import (
+    ContextBudget, ContextMessage, ContextWindow, DropToolInternalsStrategy,
+    ROLE_ASSISTANT, ROLE_TOOL_RESULT, ROLE_TOOL_USE, ROLE_USER,
+)
+
+window = ContextWindow(ContextBudget(max_tokens=1000))
+window.add(ContextMessage(ROLE_USER, "q"))
+for i in range(3):
+    window.add(ContextMessage(ROLE_TOOL_USE, "call", message_id=f"t{i}"))
+    window.add(ContextMessage(ROLE_TOOL_RESULT, "r" * 40, message_id=f"t{i}"))
+window.add(ContextMessage(ROLE_ASSISTANT, "done"))
+
+freed = window.compact(DropToolInternalsStrategy(keep_last_pairs=1))
+print(freed, [m.role for m in window.messages()])
+# 22 ['user', 'tool_use', 'tool_result', 'assistant']
+```
+
+`compact(strategy)` returns the tokens freed and recomputes the budget's
+`current_usage` from the surviving messages. `guard_tool_results(keep_last=3)`
+drops all but the newest `keep_last` `tool_result` messages, plus each dropped
+result's `tool_use` when their `message_id`s match, and returns the tokens freed.
 
 ---
 
@@ -95,30 +126,33 @@ Compaction runs automatically when `utilization >= compaction_threshold`.
 
 ### DropToolInternalsStrategy
 
-Removes intermediate `tool_use` / `tool_result` pairs, keeping only the
-final `n` pairs. Reduces context without losing the outcome.
+Removes `tool_use` / `tool_result` messages except the final
+`keep_last_pairs` pairs (default 1). Every other role is kept. No LLM call.
 
 ```python
 from nodus_context import DropToolInternalsStrategy
-strategy = DropToolInternalsStrategy(keep_last_n_pairs=1)
+strategy = DropToolInternalsStrategy(keep_last_pairs=1)
 ```
 
 ### SummarizeStrategy
 
-Keeps the first `head_count` and last `tail_count` messages; replaces
-everything in between with a single summary message.
+Keeps the first `keep_first` (default 2) and last `keep_last` (default 10)
+messages and replaces everything in between with a single `assistant` message.
 
 ```python
 from nodus_context import SummarizeStrategy
 strategy = SummarizeStrategy(
-    head_count=2,
-    tail_count=4,
-    summary_fn=lambda msgs: "Summary of intermediate steps.",
+    keep_first=1,
+    keep_last=3,
+    summary_fn=lambda msgs: f"Summary of {len(msgs)} messages.",
 )
 ```
 
-`summary_fn` can call an LLM — any callable that takes a list of
-`ContextMessage` and returns a string.
+`summary_fn` can call an LLM: any callable that takes a list of
+`ContextMessage` and returns a string. Without one, the middle is replaced by a
+placeholder, `[N earlier messages summarized — approximately T tokens]`, where `T`
+sums the dropped messages' `token_count` (messages that never went through a
+`ContextWindow` have none, and count as 0).
 
 ---
 
@@ -127,8 +161,9 @@ strategy = SummarizeStrategy(
 ```python
 from nodus_context import estimate_tokens, count_tokens
 
-estimate_tokens("Hello, world!")   # fast word-count estimate (no dep)
-count_tokens("Hello, world!")      # tiktoken if installed, else estimate
+estimate_tokens("Hello, world!")   # 3: ~4 characters per token, no dependency
+count_tokens("Hello, world!")      # tiktoken if installed, else the estimate
+count_tokens("Hello", model="gpt-4o")  # unknown model names fall back to cl100k_base
 ```
 
 Install `nodus-context[tiktoken]` for accurate counts.
@@ -150,8 +185,9 @@ from nodus_context import (
 
 - **No required dependencies.** Token estimation uses `~4 chars per token`
   heuristic. Accurate counting requires `tiktoken` (optional extra).
-- **Protocol-based strategies.** Any callable satisfying `CompactionStrategy`
-  works — no inheritance needed.
+- **Protocol-based strategies.** Any object with a
+  `compact(messages) -> list[ContextMessage]` method satisfies
+  `CompactionStrategy` — no inheritance needed.
 
 ---
 

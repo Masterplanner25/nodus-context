@@ -32,34 +32,27 @@ the extra into a separate venv rather than into the language's `.venv`.
 ## Rules
 
 - **`estimate_tokens` is ~4 characters per token** (`max(1, chars // 4)`), not a word
-  count, whatever the README's opening paragraph and the CHANGELOG call it. Budgets
+  count (the module docstring in `__init__.py` still calls it one). Budgets
   built on it are approximate; do not describe them as exact.
 - `count_tokens` falls back to the estimate only on `ImportError`. An unknown `model`
   falls back to `cl100k_base`, silently.
 - **`ContextWindow.add()` refuses rather than compacts.** It returns `False` and drops
   nothing in when the message would overflow; compaction happens only when the caller
   runs `compact(strategy)`. `add_force()` charges past the budget.
-- **The README and the 0.1.0 CHANGELOG describe an API the code does not have**
-  (checked 2026-12-05 by running the README's blocks; five of seven fail). The code has
-  `ContextWindow(budget)` and `add(message: ContextMessage)`, not `add(role, content)`
-  or a `compaction_strategy=` argument; `ContextBudget(max_tokens, warning_threshold=0.8,
-  current_usage=0)`, not `reserve_tokens`; `DropToolInternalsStrategy(keep_last_pairs)`;
-  `SummarizeStrategy(keep_first, keep_last, summary_fn)`, not `head_count` /
-  `tail_count`. There is no automatic compaction at a 0.85 threshold. Code against
-  `nodus_context/`, and run an example before documenting it.
+- **Code against `nodus_context/`, and run an example before documenting it.** Until
+  2026-12-05 the README and the 0.1.0 CHANGELOG described `add(role, content)`,
+  `reserve_tokens`, `compaction_strategy=`, `head_count` / `tail_count` and automatic
+  compaction at 0.85, none of which ever existed; five of seven README blocks failed.
 
 ## Version: one place
 
 `pyproject.toml` (`version =`). There is no `__version__` in the package. The README's
 **Status** line and `llms.txt` repeat it in prose.
 
-`llms.txt` still says "v0.1.0 — prepared, not yet published"; 0.1.0 has been on PyPI
-since 2026-06-03.
-
 ## Release
 
-Published on PyPI (0.1.0). There is **no git tag and no GitHub release** for 0.1.0,
-although `CHANGELOG.md` links to `releases/tag/v0.1.0`.
+Published on PyPI (0.1.0). There is **no git tag and no GitHub release** for 0.1.0;
+`CHANGELOG.md` links 0.1.0 to its PyPI page.
 
 1. `CHANGELOG.md` `[Unreleased]` → `[X.Y.Z] - date`; bump `pyproject.toml`, the README
    Status line and `llms.txt`.
