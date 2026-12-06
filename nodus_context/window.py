@@ -93,8 +93,12 @@ class ContextWindow:
         Preserves all ``user`` and ``assistant`` turns.  Drops the matching
         ``tool_use`` block for each dropped ``tool_result`` when possible.
 
+        ``keep_last=0`` drops every ``tool_result``; a negative value counts as
+        0, as it does for ``DropToolInternalsStrategy(keep_last_pairs=...)``.
+
         Returns the number of tokens freed.
         """
+        keep_last = max(0, keep_last)
         # Collect tool_result indices in order
         result_indices = [
             i for i, m in enumerate(self._messages) if m.role == ROLE_TOOL_RESULT
@@ -102,7 +106,8 @@ class ContextWindow:
         if len(result_indices) <= keep_last:
             return 0
 
-        drop_indices = set(result_indices[: -keep_last])
+        # #3: not `result_indices[:-keep_last]`, which is `[:0]`, nothing, at 0.
+        drop_indices = set(result_indices[: len(result_indices) - keep_last])
 
         # Also drop the matching tool_use for each dropped tool_result
         ids_to_drop = {

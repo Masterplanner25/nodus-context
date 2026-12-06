@@ -18,6 +18,15 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   keywords, classifiers (Python 3.11 to 3.13, which CI tests; `Typing :: Typed`),
   and Changelog and Issues links on PyPI. 0.1.0 declared no classifiers.
 
+### Fixed
+
+- **`ContextWindow.guard_tool_results(keep_last=0)` dropped nothing** (#3). The drop
+  set was `result_indices[:-keep_last]`, which is empty at 0, so every tool block
+  stayed and 0 tokens were freed. It now drops every `tool_result` and its matching
+  `tool_use`, as `DropToolInternalsStrategy(keep_last_pairs=0)` already did. A
+  negative `keep_last` now counts as 0, as it does for the strategy; it used to slice
+  from the wrong end and drop only the oldest results.
+
 ---
 
 ## [0.1.0] — 2026-05-30
