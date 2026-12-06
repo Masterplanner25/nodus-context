@@ -4,11 +4,8 @@ from __future__ import annotations
 from typing import Callable, Optional
 from .message import (
     ROLE_ASSISTANT,
-    ROLE_SYSTEM,
-    ROLE_THINKING,
     ROLE_TOOL_RESULT,
     ROLE_TOOL_USE,
-    ROLE_USER,
     ContextMessage,
 )
 
