@@ -62,13 +62,13 @@ the language's `.venv`.
 
 ## Release
 
-Published on PyPI (0.1.0). There is **no git tag and no GitHub release** for 0.1.0;
-`CHANGELOG.md` links 0.1.0 to its PyPI page.
+Published on PyPI. 0.1.1 is the first release with a git tag and a GitHub release;
+0.1.0 was PyPI-only, and `CHANGELOG.md` links it to its PyPI page.
 
 1. `CHANGELOG.md` `[Unreleased]` → `[X.Y.Z] - date`; bump `pyproject.toml`, the README
    Status line and `llms.txt`.
 2. Run the suite. PR to `main` and merge it (`main` requires a PR).
-3. Clear `dist/` (it holds the 0.1.0 build), then `python -m build` from a clean tree and
+3. Clear `dist/` (it holds older builds), then `python -m build` from a clean tree and
    `python -m twine check dist/*`.
 4. `python -m twine upload dist/*` (account-scoped token in `~/.pypirc`).
    **Never write a token into any file in any repo.**

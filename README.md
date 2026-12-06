@@ -7,7 +7,7 @@ Keeps agent conversations within finite LLM context windows without manual
 message pruning. No required external dependencies — token counting uses a
 ~4-characters-per-token estimate by default; install `tiktoken` for accurate counts.
 
-> **Status:** v0.1.0 — published on [PyPI](https://pypi.org/project/nodus-context/).
+> **Status:** v0.1.1 — published on [PyPI](https://pypi.org/project/nodus-context/).
 
 ---
 
