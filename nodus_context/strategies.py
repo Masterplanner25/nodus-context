@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from typing import Callable, Optional
+
+from .budget import _message_tokens
 from .message import (
     ROLE_ASSISTANT,
     ROLE_TOOL_RESULT,
@@ -111,7 +113,7 @@ class SummarizeStrategy:
         else:
             summary_text = (
                 f"[{len(middle)} earlier messages summarized — "
-                f"approximately {sum((m.token_count or 0) for m in middle)} tokens]"
+                f"approximately {sum(_message_tokens(m) for m in middle)} tokens]"
             )
 
         summary_msg = ContextMessage(role=ROLE_ASSISTANT, content=summary_text)

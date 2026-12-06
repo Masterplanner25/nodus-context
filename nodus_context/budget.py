@@ -58,8 +58,20 @@ class ContextBudget:
 
 # ── Token counting helpers ─────────────────────────────────────────────────────
 
+def _message_tokens(message: Any) -> int:
+    """The tokens a message counts for: its ``token_count`` if set, else the estimate.
+
+    The one answer for the window and for ``SummarizeStrategy`` (#4): the strategy
+    summed ``token_count or 0``, so a message whose count was never resolved
+    counted as 0 there while the window estimated it.
+    """
+    if message.token_count is not None:
+        return int(message.token_count)
+    return estimate_tokens(message.content)
+
+
 def estimate_tokens(content: Any) -> int:
-    """Word-count estimate: ~4 characters per token.  No external dependencies."""
+    """Character-based estimate: ~4 characters per token.  No external dependencies."""
     if content is None:
         return 0
     if isinstance(content, str):

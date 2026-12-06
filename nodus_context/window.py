@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from .budget import ContextBudget, estimate_tokens
+from .budget import ContextBudget, _message_tokens
 from .message import ROLE_TOOL_RESULT, ROLE_TOOL_USE, ContextMessage
 
 if TYPE_CHECKING:
@@ -131,9 +131,7 @@ class ContextWindow:
     # ── Private ────────────────────────────────────────────────────────────────
 
     def _resolve_tokens(self, message: ContextMessage) -> int:
-        if message.token_count is not None:
-            return message.token_count
-        return estimate_tokens(message.content)
+        return _message_tokens(message)
 
 
 def _with_token_count(message: ContextMessage, count: int) -> ContextMessage:
