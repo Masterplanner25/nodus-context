@@ -27,6 +27,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   negative `keep_last` now counts as 0, as it does for the strategy; it used to slice
   from the wrong end and drop only the oldest results.
 
+- **`SummarizeStrategy`'s placeholder reported "approximately 0 tokens"** (#4) for
+  messages whose `token_count` was never set: it summed `token_count or 0`, where
+  the window estimates. Both now ask one helper (`token_count` if set, else
+  `estimate_tokens(content)`), so three summarized 1,000-character messages report
+  about 750 tokens instead of 0. The package and `estimate_tokens` docstrings called the
+  estimate a word count; it divides characters by 4, and now says so.
+
 ---
 
 ## [0.1.0] — 2026-05-30

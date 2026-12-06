@@ -95,3 +95,50 @@ def test_summarize_custom_fn():
     result = SummarizeStrategy(keep_first=1, keep_last=2, summary_fn=my_fn).compact(msgs)
     assert len(fn_called) > 0
     assert result[1].content == "custom summary"
+
+
+# #4: the placeholder summed `token_count or 0`, so messages whose count was
+# never resolved reported "approximately 0 tokens".
+
+def test_summary_placeholder_estimates_unresolved_messages():
+    from nodus_context import estimate_tokens
+
+    msgs = [ContextMessage(role="user", content="word " * 200) for _ in range(5)]
+    assert all(m.token_count is None for m in msgs)
+    out = SummarizeStrategy(keep_first=1, keep_last=1).compact(msgs)
+    expected = sum(estimate_tokens(m.content) for m in msgs[1:4])
+    assert expected == 750
+    assert f"approximately {expected} tokens" in out[1].content
+
+
+def test_summary_placeholder_uses_a_set_token_count():
+    msgs = [ContextMessage(role="user", content="x", token_count=40) for _ in range(5)]
+    out = SummarizeStrategy(keep_first=1, keep_last=1).compact(msgs)
+    assert "approximately 120 tokens" in out[1].content
+
+
+def test_window_and_strategy_count_a_message_the_same_way():
+    # One helper answers it for both; the strategy used to answer it itself.
+    import inspect
+    import re
+
+    from nodus_context import ContextBudget, ContextWindow, strategies, window
+
+    msg = ContextMessage(role="user", content="word " * 200)
+    w = ContextWindow(ContextBudget(max_tokens=10_000))
+    assert w._resolve_tokens(msg) == 250
+
+    for module in (strategies, window):
+        source = re.sub(r'"""(.|\n)*?"""', "", inspect.getsource(module))
+        assert "_message_tokens(" in source, module.__name__
+        assert "token_count or 0" not in source, module.__name__
+
+
+def test_estimate_tokens_is_not_described_as_a_word_count():
+    # #4: both docstrings called it a word count; it divides characters by 4.
+    import nodus_context
+    from nodus_context import estimate_tokens
+
+    for doc in (nodus_context.__doc__, estimate_tokens.__doc__):
+        assert "word-count" not in doc.lower() and "word count" not in doc.lower(), doc
+    assert estimate_tokens("word " * 200) == 1000 // 4

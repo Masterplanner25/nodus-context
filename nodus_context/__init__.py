@@ -9,7 +9,7 @@ Core types:
     ContextWindow        — message list with budget enforcement + compaction
 
 Token counting:
-    estimate_tokens      — word-count estimate (~4 chars per token, no dep)
+    estimate_tokens      — character-based estimate (~4 chars per token, no dep)
     count_tokens         — accurate via tiktoken if installed, else estimate
 
 Compaction strategies:
