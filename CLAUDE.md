@@ -20,14 +20,25 @@ cd C:\dev\nodus-context
 & "C:/dev/Coding Language/.venv/Scripts/python.exe" -m pytest -q
 ```
 
-The language repo's `.venv` has this package installed editable. **There is no CI in
-this repo**: a local run is the only check before merge. Ruff is not configured here and
-`ruff check .` reports unused imports (`message.py`, `strategies.py`, a test).
+The language repo's `.venv` has this package installed editable. Run the whole suite and
+ruff before pushing.
+
+**CI** (`.github/workflows/ci.yml`, since 2026-12-06) runs one job, `test`, on every push
+and PR. It installs `.[dev]` on Python 3.11 (the floor), runs ruff (pinned in CI; its
+rules are stated in `pyproject.toml`, so a newer ruff cannot change the verdict) and
+pytest, and runs pytest again on 3.12 and 3.13. It then installs `[tiktoken]` and runs
+the suite again, checking that `count_tokens` matches tiktoken's own count. It builds
+the wheel and sdist, runs `twine check`, and installs the wheel with no extras outside
+the checkout, where it must work without tiktoken and fall back to the estimate.
+`test` is the required status check on `main`, and the branch must be up to date with
+`main`. The protection applies to admins too. Renaming the job means changing the
+protection rule in the same change.
 
 **`tiktoken` is not installed in that `.venv`,** so a local run only exercises the
 estimate path. `tests/test_budget.py::test_count_tokens_falls_back_to_estimate` is the
-only test of `count_tokens`, and nothing tests the tiktoken branch. To check it, install
-the extra into a separate venv rather than into the language's `.venv`.
+only test of `count_tokens`; CI's `[tiktoken]` step is what checks the tiktoken
+branch. To check it locally, install the extra into a separate venv rather than into
+the language's `.venv`.
 
 ## Rules
 

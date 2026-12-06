@@ -1,7 +1,7 @@
 """ContextMessage — a single message in an LLM context window."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 # Valid role values (not enforced — kept as documentation)
